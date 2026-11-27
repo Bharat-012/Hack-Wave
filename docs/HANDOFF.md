@@ -1,6 +1,6 @@
 # HANDOFF: PatchMyCity Engineering Status
 
-**Current Date / Timestamp:** 2026-11-27
+**Current Date / Timestamp:** 2026-11-28
 **Current Phase:** Production Deployment & Release Hardening (Ready for Render)
 
 ---
@@ -25,11 +25,15 @@
   - Leaderboard with citizen rankings, badge honors, and points ledger.
   - Authority & moderation panel for audit inspection and lifecycle state transitions.
   - Bilingual i18n support (English and Hindi Devanagari) across all pages.
+- **Production Map & Tile Resilience (New):**
+  - Resolved OpenStreetMap 403 Access Blocked issue by integrating CARTO Voyager as default CDN-backed basemap (works out of the box with zero API keys required).
+  - Added support for MapTiler and Stadia Maps via `VITE_MAP_PROVIDER` and environment variables.
+  - Added tile error thresholding, configuration warning banners, and `map.invalidateSize()` handling.
 - **Render Deployment Readiness:**
   - `render.yaml` configured with unified build (`npm install --include=dev && npm run build`) and start (`npm start`).
   - Production server automatically serves built `client/dist` with SPA fallback for `/explore`, `/quests`, `/report`, `/dashboard`, `/leaderboard`, `/admin`.
 - **Automated Verification:**
-  - 29 automated tests passing across 5 test suites (`npm test`).
+  - 36 automated tests passing across 6 test suites (`npm test`).
   - TypeScript typecheck passing on both server and client with zero errors.
   - Full production build succeeds cleanly (`npm run build`).
   - Local production server tested and verified end-to-end.
@@ -45,7 +49,7 @@ npm run dev --workspace=server
 npm run dev --workspace=client
 
 # Run automated test suite
-npm test --workspace=server
+npm test
 ```
 
 ---

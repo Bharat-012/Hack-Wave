@@ -5,6 +5,23 @@ Format follows Keep a Changelog (Added, Changed, Fixed, Security).
 
 ---
 
+## [1.3.0] - 2026-11-28
+
+### Fixed
+- **Production Map OpenStreetMap 403 Access Blocked:**
+  - Resolved `403 Access blocked – App is not following the tile usage policy of OpenStreetMap's volunteer-run servers` in deployed Render environments.
+  - Replaced unrestricted direct dependency on volunteer-run standard OSM tile server with a CDN-backed basemap architecture.
+  - Implemented `client/src/config/mapConfig.ts` providing **CARTO Voyager** as the default production tile provider (`https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png`, subdomains `a, b, c, d`, maxZoom 20).
+  - Added support for alternative commercial providers via environment variables (`VITE_MAP_PROVIDER=maptiler` with `VITE_MAPTILER_API_KEY`, `VITE_MAP_PROVIDER=stadia` with `VITE_STADIA_API_KEY`, or custom CDN URLs).
+  - Added explicit guard preventing `tile.openstreetmap.org` from being configured, enforcing compliance with OpenStreetMap's Tile Usage Policy.
+  - Added graceful Leaflet tile error handling in `client/src/components/Map/CityMap.tsx` with error thresholding to prevent infinite network retry loops.
+  - Added user-facing fallback alert banners for missing API credentials and unreachable network tiles while keeping coordinate selection, markers, popups, and report submissions fully operational.
+  - Added automatic container dimension recalculation (`map.invalidateSize()`) on mount and window resize to eliminate tile distortion or gray areas.
+  - Documented configuration options in `.env.example` and added `VITE_MAP_PROVIDER: carto` to `render.yaml`.
+  - Added comprehensive test coverage in `client/src/config/mapConfig.test.ts` (7 new tests).
+
+---
+
 ## [1.2.0] - 2026-11-27
 
 ### Added

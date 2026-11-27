@@ -23,3 +23,7 @@ services:
         value: 900000
       - key: RATE_LIMIT_MAX_REQUESTS
         value: 200
+      - key: VITE_MAP_PROVIDER
+        value: carto
+      - key: VITE_MAPTILER_API_KEY
+        sync: false
