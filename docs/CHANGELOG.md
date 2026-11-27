@@ -28,6 +28,8 @@ Format follows Keep a Changelog (Added, Changed, Fixed, Security).
   - Added `"test": "vitest run"` script to `client/package.json` enabling unified workspace testing (`npm test`).
 
 ### Fixed
+- **Client Production TypeScript Exclude Pattern:**
+  - Excluded `**/*.test.ts`, `**/*.test.tsx` from [`client/tsconfig.json`](file:///d:/Hack_Wave/client/tsconfig.json) so production `tsc` during Render build does not attempt to typecheck test files that depend on devDependencies like `vitest`.
 - **Cleaned Untracked Scratch Files:**
   - Safely removed accidental scratch files `client/inde.html` and `client/styl.css`.
 - **Image Upload Security & Format Validation:**
