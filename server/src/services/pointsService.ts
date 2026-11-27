@@ -102,7 +102,7 @@ export class PointsService {
       created_at: new Date().toISOString(),
     };
 
-    store.pointTransactions.set(idempotencyKey, tx);
+    store.savePointTransaction(tx);
     user.points_total = Math.max(0, user.points_total + pointsToAward);
     user.updated_at = new Date().toISOString();
 

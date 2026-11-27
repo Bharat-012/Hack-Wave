@@ -49,7 +49,7 @@
     "analyzing_prompt": "Gemini AI is analyzing visible physical evidence...",
     "ai_disclaimer": "AI proposes, you decide. Please review and edit the suggested values below.",
     "mock_analysis_badge": "Demo Analysis (Not AI)",
-    "live_analysis_badge": "Gemini 2.5 Flash Vision",
+    "live_analysis_badge": "Gemini AI Vision",
     "field_title": "Issue Title",
     "field_category": "Category",
     "field_severity": "Estimated Severity",

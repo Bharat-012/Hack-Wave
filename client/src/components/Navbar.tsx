@@ -102,7 +102,7 @@ export const Navbar: React.FC = () => {
               <div
                 title={
                   geminiConnected
-                    ? 'Connected to live Gemini 2.5 Flash Vision API'
+                    ? 'Connected to live Google Gemini API'
                     : 'Running in transparent Demo Mode with labeled mock analysis'
                 }
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors shadow-2xs ${
@@ -112,7 +112,7 @@ export const Navbar: React.FC = () => {
                 }`}
               >
                 <Sparkles className="w-3.5 h-3.5 text-amber-500 animate-spin-slow" />
-                {geminiConnected ? 'Gemini 2.5 Active' : t('nav.demo_mode')}
+                {geminiConnected ? 'Gemini AI Active' : t('nav.demo_mode')}
               </div>
             )}
 

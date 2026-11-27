@@ -5,6 +5,37 @@ Format follows Keep a Changelog (Added, Changed, Fixed, Security).
 
 ---
 
+## [1.2.0] - 2026-11-27
+
+### Added
+- **Render Production Deployment Configuration:**
+  - Authored `render.yaml` declaring full-stack Node.js Web Service on Render with unified build (`npm install --include=dev && npm run build`) and start command (`npm start`).
+  - Added multi-path static asset resolution (`client/dist`) and SPA wildcard routing with path exclusion for `/api` and `/assets`.
+- **Supabase Persistence & Resilience Layer:**
+  - Integrated `@supabase/supabase-js` into `server/src/services/supabase.ts` for reports, events, evidence, quests, members, and point transactions.
+  - Added automatic database synchronization on startup and asynchronous persistence with non-blocking error handling.
+  - Enhanced `GET /api/v1/health` with comprehensive, honest database status reporting (`connected`, `unconfigured_in_memory_mode`, or `connection_error`).
+- **Comprehensive Production-Readiness Test Suite:**
+  - Expanded test suite from 14 to 29 automated tests across 5 test suites.
+  - Added client localization integrity tests in `client/src/i18n.test.ts`.
+  - Added server tests for health check, image validation, audit event generation, state machine transitions, duplicate backing rejection, evidence points, and 404 envelope.
+
+### Changed
+- **Gemini Model Configuration & Timeout Hardening:**
+  - Verified active API model availability and configured `gemini-3.5-flash`.
+  - Added `withTimeout` wrapper and image payload resolver in `server/src/services/gemini.ts` handling data URLs, base64 strings, and remote HTTP/HTTPS images with graceful fallback to structured mock data.
+- **Client Test Script:**
+  - Added `"test": "vitest run"` script to `client/package.json` enabling unified workspace testing (`npm test`).
+
+### Fixed
+- **Cleaned Untracked Scratch Files:**
+  - Safely removed accidental scratch files `client/inde.html` and `client/styl.css`.
+- **Image Upload Security & Format Validation:**
+  - Added MIME type and 10MB file size checks on client file input.
+  - Added server-side validation against non-image schemes and malicious payloads.
+
+---
+
 ## [1.1.0] - 2026-10-25
 
 ### Changed

@@ -7,10 +7,19 @@ import { StateMachine } from '../services/stateMachine.js';
 import { store } from '../services/store.js';
 import { Report, ReportCategory, ReportSeverity, ReportStatus } from '../types/index.js';
 
+// Image validator to prevent XSS (e.g. javascript:...) and enforce valid formats
+const isValidImageUrl = (val: string) => {
+  if (!val || typeof val !== 'string') return false;
+  const trimmed = val.trim();
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) return true;
+  if (/^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=_-]+$/i.test(trimmed)) return true;
+  return false;
+};
+
 // Schemas
 const createReportSchema = z.object({
-  title: z.string().min(5),
-  description: z.string().min(10),
+  title: z.string().min(5).max(150),
+  description: z.string().min(10).max(2000),
   category: z.enum([
     'roads_potholes',
     'streetlights_electricity',
@@ -22,8 +31,10 @@ const createReportSchema = z.object({
   severity: z.enum(['low', 'medium', 'high', 'critical']),
   latitude: z.number().min(-90).max(90),
   longitude: z.number().min(-180).max(180),
-  address: z.string().min(3),
-  image_url: z.string().min(5),
+  address: z.string().min(3).max(300),
+  image_url: z.string().min(5).refine(isValidImageUrl, {
+    message: 'image_url must be a valid HTTP/HTTPS URL or a valid data:image/(jpeg|png|webp|gif);base64 payload',
+  }),
   ai_analysis: z.any().optional(),
   reporter_id: z.string().optional(),
 });
@@ -39,14 +50,16 @@ const transitionSchema = z.object({
     'reopened',
     'rejected',
   ]),
-  reason: z.string().min(3),
+  reason: z.string().min(3).max(500),
   resolution_type: z.enum(['admin_verified', 'community_verified']).optional(),
   actor_id: z.string().optional(),
 });
 
 const evidenceSchema = z.object({
-  image_url: z.string().min(5),
-  notes: z.string().optional(),
+  image_url: z.string().min(5).refine(isValidImageUrl, {
+    message: 'image_url must be a valid HTTP/HTTPS URL or a valid data:image/(jpeg|png|webp|gif);base64 payload',
+  }),
+  notes: z.string().max(1000).optional(),
   user_id: z.string().optional(),
 });
 
@@ -182,10 +195,10 @@ export class ReportController {
         updated_at: new Date().toISOString(),
       };
 
-      store.reports.set(newReport.id, newReport);
+      store.saveReport(newReport);
 
       // Append initial audit log
-      store.reportEvents.push({
+      store.saveReportEvent({
         id: uuidv4(),
         report_id: newReport.id,
         actor_id: reporterId,
@@ -226,8 +239,8 @@ export class ReportController {
         return;
       }
 
-      // Record support
-      store.reportSupports.set(supportKey, {
+      // Record support in store and Supabase
+      store.saveReportSupport({
         id: uuidv4(),
         report_id: id,
         user_id: userId,
@@ -236,6 +249,7 @@ export class ReportController {
 
       report.supports_count += 1;
       report.updated_at = new Date().toISOString();
+      store.saveReport(report);
 
       // Award points (+2 points, idempotent, max 3/day)
       const pointResult = PointsService.awardPoints(userId, 'report_supported', id);
@@ -285,9 +299,10 @@ export class ReportController {
         created_at: new Date().toISOString(),
       };
 
-      store.reportEvidence.set(evidenceId, evidenceItem);
+      store.saveReportEvidence(evidenceItem);
       report.evidence_count += 1;
       report.updated_at = new Date().toISOString();
+      store.saveReport(report);
 
       // Award points for accepted evidence (+15 points, idempotent)
       const pointResult = PointsService.awardPoints(userId, 'evidence_accepted', id);
@@ -299,6 +314,7 @@ export class ReportController {
           const member = store.questMembers.get(memberKey);
           if (member) {
             member.contributed = true;
+            store.saveQuestMember(member);
           }
         }
       }

@@ -43,6 +43,64 @@ export const translationSchema = z.object({
   confidence: z.enum(['low', 'medium', 'high']),
 });
 
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number, operationName: string): Promise<T> {
+  let timer: NodeJS.Timeout;
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`${operationName} timed out after ${timeoutMs}ms`));
+    }, timeoutMs);
+  });
+
+  return Promise.race([
+    promise.then((res) => {
+      clearTimeout(timer);
+      return res;
+    }),
+    timeoutPromise,
+  ]);
+}
+
+async function resolveImageInlineData(
+  input: string,
+  fallbackMime: string = 'image/jpeg'
+): Promise<{ data: string; mimeType: string } | null> {
+  try {
+    if (!input || typeof input !== 'string') return null;
+
+    // Handle remote HTTP / HTTPS URLs
+    if (input.startsWith('http://') || input.startsWith('https://')) {
+      const resp = await fetch(input, { signal: AbortSignal.timeout(6000) });
+      if (!resp.ok) return null;
+      const arrayBuf = await resp.arrayBuffer();
+      const buffer = Buffer.from(arrayBuf);
+      const mime = resp.headers.get('content-type') || fallbackMime;
+      return { data: buffer.toString('base64'), mimeType: mime };
+    }
+
+    // Handle data: URLs (e.g. data:image/jpeg;base64,....)
+    const match = input.match(/^data:([^;]+);base64,(.+)$/);
+    if (match) {
+      const mime = match[1];
+      const b64 = match[2].trim();
+      // Ensure base64 is clean and length is valid
+      if (/^[A-Za-z0-9+/=_-]+$/.test(b64) && !b64.includes('...')) {
+        return { data: b64, mimeType: mime };
+      }
+      return null;
+    }
+
+    // Handle raw base64 string
+    const clean = input.replace(/\s/g, '');
+    if (/^[A-Za-z0-9+/=_-]+$/.test(clean) && !clean.includes('...')) {
+      return { data: clean, mimeType: fallbackMime };
+    }
+
+    return null;
+  } catch (err) {
+    return null;
+  }
+}
+
 class GeminiService {
   private genAI: GoogleGenerativeAI | null = null;
   private modelName: string;
@@ -63,6 +121,10 @@ class GeminiService {
     return this.genAI === null;
   }
 
+  public getModelName(): string {
+    return this.modelName;
+  }
+
   /**
    * Analyze an uploaded civic image (base64 or URL)
    */
@@ -72,6 +134,12 @@ class GeminiService {
     userContext?: string
   ): Promise<GeminiAnalysisResult> {
     if (this.isMock() || !this.genAI) {
+      return this.getMockAnalysis(userContext);
+    }
+
+    const inlineData = await resolveImageInlineData(imageBase64, mimeType);
+    if (!inlineData) {
+      console.warn('Invalid or unresolvable image data provided. Falling back to structured mock.');
       return this.getMockAnalysis(userContext);
     }
 
@@ -105,21 +173,22 @@ SCHEMA REQUIRED:
 
     try {
       const model = this.genAI.getGenerativeModel({ model: this.modelName });
-      const cleanBase64 = imageBase64.replace(/^data:image\/[a-zA-Z]+;base64,/, '');
 
-      const result = await model.generateContent([
+      const generatePromise = model.generateContent([
         systemPrompt,
         userPrompt,
         {
           inlineData: {
-            data: cleanBase64,
-            mimeType: mimeType,
+            data: inlineData.data,
+            mimeType: inlineData.mimeType,
           },
         },
       ]);
 
+      const timeoutMs = ENV.NODE_ENV === 'test' ? 3500 : 10000;
+      const result = await withTimeout(generatePromise, timeoutMs, 'Gemini Vision Analysis');
       const responseText = result.response.text().trim();
-      const cleanedJson = responseText.replace(/^```json\s*/, '').replace(/```\s*$/, '').trim();
+      const cleanedJson = responseText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
       const parsed = JSON.parse(cleanedJson);
       const validated = analysisSchema.parse(parsed);
 
@@ -127,8 +196,8 @@ SCHEMA REQUIRED:
         ...validated,
         source: 'gemini',
       };
-    } catch (error) {
-      console.warn('Gemini vision analysis failed or produced malformed output. Falling back to structured mock.', error);
+    } catch (error: any) {
+      console.warn('Gemini vision analysis failed or timed out. Falling back to structured mock. Error:', error.message || error);
       return this.getMockAnalysis(userContext);
     }
   }
@@ -180,13 +249,15 @@ Output ONLY valid JSON matching:
 
     try {
       const model = this.genAI.getGenerativeModel({ model: this.modelName });
-      const result = await model.generateContent(prompt);
-      const cleaned = result.response.text().trim().replace(/^```json\s*/, '').replace(/```\s*$/, '').trim();
+      const generatePromise = model.generateContent(prompt);
+      const timeoutMs = ENV.NODE_ENV === 'test' ? 3500 : 8000;
+      const result = await withTimeout(generatePromise, timeoutMs, 'Gemini Quest Drafting');
+      const cleaned = result.response.text().trim().replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
       const parsed = JSON.parse(cleaned);
       const validated = questDraftSchema.parse(parsed);
       return { ...validated, source: 'gemini' };
-    } catch (err) {
-      console.warn('Gemini quest drafting failed. Falling back to controlled mock.', err);
+    } catch (err: any) {
+      console.warn('Gemini quest drafting failed. Falling back to controlled mock.', err.message || err);
       return this.getMockQuestDraft(reportTitle, reportCategory);
     }
   }
@@ -228,8 +299,10 @@ DESCRIPTION: """${description}"""
 
     try {
       const model = this.genAI.getGenerativeModel({ model: this.modelName });
-      const result = await model.generateContent(prompt);
-      const cleaned = result.response.text().trim().replace(/^```json\s*/, '').replace(/```\s*$/, '').trim();
+      const generatePromise = model.generateContent(prompt);
+      const timeoutMs = ENV.NODE_ENV === 'test' ? 3500 : 8000;
+      const result = await withTimeout(generatePromise, timeoutMs, 'Gemini Translation');
+      const cleaned = result.response.text().trim().replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
       const parsed = JSON.parse(cleaned);
       const validated = translationSchema.parse(parsed);
       return {
@@ -238,8 +311,8 @@ DESCRIPTION: """${description}"""
         confidence: validated.confidence,
         source: 'gemini',
       };
-    } catch (err) {
-      console.warn('Translation failed. Falling back to mock.', err);
+    } catch (err: any) {
+      console.warn('Translation failed. Falling back to mock.', err.message || err);
       return this.getMockTranslation(title, description, targetLanguage);
     }
   }

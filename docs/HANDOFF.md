@@ -1,7 +1,7 @@
 # HANDOFF: PatchMyCity Engineering Status
 
-**Current Date / Timestamp:** 2026-10-25
-**Current Phase:** Phase 6 (Release & Final Verification)
+**Current Date / Timestamp:** 2026-11-27
+**Current Phase:** Production Deployment & Release Hardening (Ready for Render)
 
 ---
 
@@ -10,11 +10,12 @@
 - **Reference Research (Phase 1):** In-depth analysis of 4 civic tech repositories documented in `docs/REFERENCE_ANALYSIS.md`.
 - **Backend Architecture (Phases 2 & 3):**
   - Modular Express monolith in `server/src/`.
-  - Official `@google/generative-ai` integration with structured Zod output and honest mock fallback.
+  - Official `@google/generative-ai` integration with structured Zod output and honest mock fallback. Configured with verified active model `gemini-3.5-flash` with timeout protection.
   - Strict lifecycle state machine (`StateMachine`) enforcing Section 5.1 rules and append-only audit trail (`report_events`).
   - Geospatial Haversine duplicate radar (`DuplicateService`).
   - Deterministic points engine (`PointsService`) with unique composite idempotency keys and daily anti-farming caps.
   - Versioned PostgreSQL schema migrations with RLS in `supabase/migrations/`.
+  - Supabase client integration (`supabase.ts`) supporting live persistence and honest in-memory fallback.
 - **Frontend Experience (Phases 2, 3, 4, 5):**
   - Modern React/Vite/Tailwind client in `client/src/`.
   - Interactive Leaflet map with custom SVG pins and accessible tabular alternative.
@@ -24,11 +25,14 @@
   - Leaderboard with citizen rankings, badge honors, and points ledger.
   - Authority & moderation panel for audit inspection and lifecycle state transitions.
   - Bilingual i18n support (English and Hindi Devanagari) across all pages.
+- **Render Deployment Readiness:**
+  - `render.yaml` configured with unified build (`npm install --include=dev && npm run build`) and start (`npm start`).
+  - Production server automatically serves built `client/dist` with SPA fallback for `/explore`, `/quests`, `/report`, `/dashboard`, `/leaderboard`, `/admin`.
 - **Automated Verification:**
-  - 14 Vitest unit and integration tests passing (`npm test --workspace=server`).
+  - 29 automated tests passing across 5 test suites (`npm test`).
   - TypeScript typecheck passing on both server and client with zero errors.
-  - Production bundles successfully built for both client and server.
-  - Live end-to-end journey executed and recorded via browser subagent (`full_demo_journey_1792913788766.webp`).
+  - Full production build succeeds cleanly (`npm run build`).
+  - Local production server tested and verified end-to-end.
 
 ---
 

@@ -115,8 +115,9 @@ export class QuestController {
         contributed: false,
       };
 
-      store.questMembers.set(memberKey, newMember);
+      store.saveQuestMember(newMember);
       quest.current_contributors += 1;
+      store.saveQuest(quest);
 
       res.status(201).json({
         success: true,
@@ -161,7 +162,7 @@ export class QuestController {
         created_at: new Date().toISOString(),
       };
 
-      store.quests.set(newQuest.id, newQuest);
+      store.saveQuest(newQuest);
 
       res.status(201).json({ success: true, data: newQuest });
     } catch (err: any) {

@@ -10,6 +10,7 @@ import {
   Badge,
   UserBadge,
 } from '../types/index.js';
+import { supabaseService } from './supabase.js';
 
 class InMemoryStore {
   public profiles: Map<string, UserProfile> = new Map();
@@ -25,6 +26,144 @@ class InMemoryStore {
 
   constructor() {
     this.seedInitialData();
+    this.syncFromSupabase();
+  }
+
+  public isPersistent(): boolean {
+    return supabaseService.isAvailable();
+  }
+
+  /**
+   * Synchronize persistent data from Supabase if configured and connected
+   */
+  public async syncFromSupabase(): Promise<void> {
+    if (!supabaseService.isAvailable()) {
+      return;
+    }
+
+    try {
+      const dbReports = await supabaseService.fetchReports();
+      if (dbReports && dbReports.length > 0) {
+        console.log(`📦 Synchronized ${dbReports.length} reports from Supabase.`);
+        for (const r of dbReports) {
+          this.reports.set(r.id, r);
+        }
+      }
+
+      const dbEvents = await supabaseService.fetchReportEvents();
+      if (dbEvents && dbEvents.length > 0) {
+        // Deduplicate events by id
+        const existingIds = new Set(this.reportEvents.map((e) => e.id));
+        for (const ev of dbEvents) {
+          if (!existingIds.has(ev.id)) {
+            this.reportEvents.push(ev);
+            existingIds.add(ev.id);
+          }
+        }
+      }
+
+      const dbEvidence = await supabaseService.fetchReportEvidence();
+      if (dbEvidence && dbEvidence.length > 0) {
+        for (const ev of dbEvidence) {
+          this.reportEvidence.set(ev.id, ev);
+        }
+      }
+
+      const dbQuests = await supabaseService.fetchQuests();
+      if (dbQuests && dbQuests.length > 0) {
+        for (const q of dbQuests) {
+          this.quests.set(q.id, q);
+        }
+      }
+    } catch (err) {
+      console.warn('⚠️ Supabase initial sync failed. Operating on in-memory baseline.', err);
+    }
+  }
+
+  /**
+   * Persist a report to memory and Supabase
+   */
+  public saveReport(report: Report): void {
+    this.reports.set(report.id, report);
+    if (supabaseService.isAvailable()) {
+      supabaseService.saveReport(report).catch((err) => {
+        console.warn(`Failed async save of report ${report.id} to Supabase:`, err);
+      });
+    }
+  }
+
+  /**
+   * Persist an audit event to memory and Supabase
+   */
+  public saveReportEvent(event: ReportEvent): void {
+    this.reportEvents.push(event);
+    if (supabaseService.isAvailable()) {
+      supabaseService.saveReportEvent(event).catch((err) => {
+        console.warn(`Failed async save of event ${event.id} to Supabase:`, err);
+      });
+    }
+  }
+
+  /**
+   * Persist an evidence item to memory and Supabase
+   */
+  public saveReportEvidence(evidence: ReportEvidence): void {
+    this.reportEvidence.set(evidence.id, evidence);
+    if (supabaseService.isAvailable()) {
+      supabaseService.saveReportEvidence(evidence).catch((err) => {
+        console.warn(`Failed async save of evidence ${evidence.id} to Supabase:`, err);
+      });
+    }
+  }
+
+  /**
+   * Persist a support endorsement to memory and Supabase
+   */
+  public saveReportSupport(support: { id: string; report_id: string; user_id: string; created_at: string }): void {
+    const supportKey = `${support.report_id}:${support.user_id}`;
+    this.reportSupports.set(supportKey, support);
+    if (supabaseService.isAvailable()) {
+      supabaseService.saveReportSupport(support).catch((err) => {
+        console.warn(`Failed async save of support ${support.id} to Supabase:`, err);
+      });
+    }
+  }
+
+  /**
+   * Persist a quest to memory and Supabase
+   */
+  public saveQuest(quest: Quest): void {
+    this.quests.set(quest.id, quest);
+    if (supabaseService.isAvailable()) {
+      supabaseService.saveQuest(quest).catch((err) => {
+        console.warn(`Failed async save of quest ${quest.id} to Supabase:`, err);
+      });
+    }
+  }
+
+  /**
+   * Persist a quest member to memory and Supabase
+   */
+  public saveQuestMember(member: QuestMember): void {
+    const memberKey = `${member.quest_id}:${member.user_id}`;
+    this.questMembers.set(memberKey, member);
+    if (supabaseService.isAvailable()) {
+      supabaseService.saveQuestMember(member).catch((err) => {
+        console.warn(`Failed async save of quest member ${member.id} to Supabase:`, err);
+      });
+    }
+  }
+
+  /**
+   * Persist a point transaction to memory and Supabase
+   */
+  public savePointTransaction(tx: PointTransaction): void {
+    this.pointTransactions.set(tx.idempotency_key, tx);
+    if (supabaseService.isAvailable()) {
+      supabaseService.savePointTransaction(tx).catch((err) => {
+        console.warn(`Failed async save of point transaction ${tx.id} to Supabase:`, err);
+      });
+    }
   }
 
   private seedInitialData() {
@@ -309,8 +448,8 @@ class InMemoryStore {
     demoQuests.forEach((q) => this.quests.set(q.id, q));
 
     // 7. Seed Demo Quest Members
-    this.questMembers.set('c1:u1', { id: uuidv4(), quest_id: 'c0000000-0000-0000-0000-000000000001', user_id: 'a0000000-0000-0000-0000-000000000001', user_name: 'Aarav Sharma', joined_at: new Date().toISOString(), contributed: true });
-    this.questMembers.set('c1:u2', { id: uuidv4(), quest_id: 'c0000000-0000-0000-0000-000000000001', user_id: 'a0000000-0000-0000-0000-000000000002', user_name: 'Priya Patel', joined_at: new Date().toISOString(), contributed: false });
+    this.questMembers.set('c0000000-0000-0000-0000-000000000001:a0000000-0000-0000-0000-000000000001', { id: uuidv4(), quest_id: 'c0000000-0000-0000-0000-000000000001', user_id: 'a0000000-0000-0000-0000-000000000001', user_name: 'Aarav Sharma', joined_at: new Date().toISOString(), contributed: true });
+    this.questMembers.set('c0000000-0000-0000-0000-000000000001:a0000000-0000-0000-0000-000000000002', { id: uuidv4(), quest_id: 'c0000000-0000-0000-0000-000000000001', user_id: 'a0000000-0000-0000-0000-000000000002', user_name: 'Priya Patel', joined_at: new Date().toISOString(), contributed: false });
 
     // 8. Seed Demo Evidence
     const demoEvidence: ReportEvidence[] = [

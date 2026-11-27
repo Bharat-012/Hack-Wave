@@ -59,6 +59,8 @@ app.use('/api/v1', apiRouter);
 const possibleDistPaths = [
   path.resolve(process.cwd(), 'client/dist'),
   path.resolve(process.cwd(), '../client/dist'),
+  path.resolve(__dirname, '../../client/dist'),
+  path.resolve(__dirname, '../client/dist'),
 ];
 const clientDistPath = possibleDistPaths.find((p) => fs.existsSync(path.join(p, 'index.html')));
 

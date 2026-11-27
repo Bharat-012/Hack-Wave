@@ -1,6 +1,6 @@
 import { v4 as uuidv4 } from 'uuid';
 import { DOMAIN_RULES } from '../config/constants.js';
-import { Report, ReportStatus, UserProfile } from '../types/index.js';
+import { Report, ReportEvent, ReportStatus, UserProfile } from '../types/index.js';
 import { store } from './store.js';
 
 export interface TransitionResult {
@@ -91,9 +91,10 @@ export class StateMachine {
     const previousStatus = report.status;
     report.status = toStatus;
     report.updated_at = new Date().toISOString();
+    store.saveReport(report);
 
     // Append-only audit record
-    store.reportEvents.push({
+    const event: ReportEvent = {
       id: uuidv4(),
       report_id: reportId,
       actor_id: actor.id,
@@ -102,7 +103,8 @@ export class StateMachine {
       to_status: toStatus,
       reason,
       created_at: new Date().toISOString(),
-    });
+    };
+    store.saveReportEvent(event);
 
     return { success: true, report };
   }

@@ -1,21 +1,45 @@
 import { Request, Response, Router } from 'express';
+import { ENV } from '../config/env.js';
 import { AIController } from '../controllers/aiController.js';
 import { DashboardController } from '../controllers/dashboardController.js';
 import { LeaderboardController } from '../controllers/leaderboardController.js';
 import { QuestController } from '../controllers/questController.js';
 import { ReportController } from '../controllers/reportController.js';
 import { geminiService } from '../services/gemini.js';
+import { store } from '../services/store.js';
+import { supabaseService } from '../services/supabase.js';
 
 export const apiRouter = Router();
 
 // Health check endpoint
-apiRouter.get('/health', (req: Request, res: Response) => {
+apiRouter.get('/health', async (req: Request, res: Response) => {
+  const dbHealth = await supabaseService.checkHealth();
+  const isGeminiMock = geminiService.isMock();
+
   res.json({
     status: 'ok',
     service: 'PatchMyCity API',
     version: '1.0.0',
     timestamp: new Date().toISOString(),
-    gemini_status: geminiService.isMock() ? 'mock_mode_active' : 'connected',
+    environment: ENV.NODE_ENV,
+    gemini_status: isGeminiMock ? 'mock_mode_active' : 'connected',
+    gemini_model: isGeminiMock ? 'mock_fallback' : geminiService.getModelName(),
+    database: {
+      type: dbHealth.connected ? 'supabase' : 'in_memory',
+      persistent: dbHealth.connected,
+      status: dbHealth.connected
+        ? 'connected'
+        : dbHealth.configured
+        ? 'connection_failed'
+        : 'unconfigured_in_memory_mode',
+      message: dbHealth.message,
+      error: dbHealth.error,
+    },
+    counts: {
+      reports: store.reports.size,
+      quests: store.quests.size,
+      profiles: store.profiles.size,
+    },
   });
 });
 
